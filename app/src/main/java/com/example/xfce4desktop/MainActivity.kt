@@ -26,6 +26,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnStop: Button
     private lateinit var btnOpen: Button
     private lateinit var btnImport: Button
+    private lateinit var btnDownload: Button
 
     private val pickRootfs =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -44,6 +45,7 @@ class MainActivity : AppCompatActivity() {
         btnStop = findViewById(R.id.btnStop)
         btnOpen = findViewById(R.id.btnOpen)
         btnImport = findViewById(R.id.btnImport)
+        btnDownload = findViewById(R.id.btnDownload)
 
         // 首次进来自动展开 proot（386 KB，很快）
         thread {
@@ -51,6 +53,15 @@ class MainActivity : AppCompatActivity() {
                 ContainerManager.deployProot(this)
             }
             runOnUiThread { refresh() }
+        }
+
+        btnDownload.setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle("下载 rootfs")
+                .setMessage("从 GitHub Release 下载 xfce4-code-arm64.tar.xz（约 400 MB），下载后自动解压到应用目录（约 1 GB）。\n\n建议在 Wi-Fi 下进行。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("下载") { _, _ -> doDownload() }
+                .show()
         }
 
         btnImport.setOnClickListener {
@@ -88,6 +99,47 @@ class MainActivity : AppCompatActivity() {
         btnStop.isEnabled = running
         btnOpen.isEnabled = running
         btnImport.isEnabled = !running
+        btnDownload.isEnabled = rootfsMode()
+    }
+
+    private fun rootfsMode(): Boolean = !ContainerManager.isRunning()
+
+    private fun doDownload() {
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("下载 rootfs")
+            .setMessage("连接中…")
+            .setCancelable(false)
+            .create()
+        dlg.show()
+        thread {
+            val file = RootfsDownloader.download(
+                this,
+                onLog = { m -> log(m) },
+                onProgress = { done, total ->
+                    val msg = if (total > 0) {
+                        "${done * 100 / total}%（${done / 1048576} / ${total / 1048576} MB）"
+                    } else {
+                        "${done / 1048576} MB"
+                    }
+                    runOnUiThread { runCatching { dlg.setMessage(msg) } }
+                }
+            )
+            if (file == null) {
+                runOnUiThread {
+                    dlg.dismiss()
+                    toast("下载失败，检查网络后重试")
+                    refresh()
+                }
+                return@thread
+            }
+            runOnUiThread { runCatching { dlg.setMessage("解压 rootfs（约 1 GB，请耐心）…") } }
+            val ok = ContainerManager.installRootfsFromFile(this, file) { m -> log(m) }
+            runOnUiThread {
+                dlg.dismiss()
+                if (ok) toast("rootfs 已就绪") else toast("解压失败")
+                refresh()
+            }
+        }
     }
 
     private fun importRootfs(uri: Uri) {

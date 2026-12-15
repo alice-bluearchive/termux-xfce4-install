@@ -87,42 +87,51 @@ object ContainerManager {
      * 为什么用导入而不是内置：带 XFCE4 + 微软 code 的解压约 1 GB，塞进 APK 不现实，
      * 而且只有一部分人用桌面模式。
      */
-    fun installRootfs(ctx: Context, uri: Uri, onLog: (String) -> Unit = {}): Boolean {
+    fun installRootfs(ctx: Context, uri: Uri, onLog: (String) -> Unit = {}): Boolean =
+        runCatching {
+            ctx.contentResolver.openInputStream(uri)?.use { installStream(ctx, it, onLog) }
+                ?: error("打不开这个文件")
+        }.onFailure { Log.w(TAG, "导入 rootfs 失败", it); onLog("失败：${it.message}") }.getOrDefault(false)
+
+    /** 从本地文件安装（下载完成后用这个） */
+    fun installRootfsFromFile(ctx: Context, file: File, onLog: (String) -> Unit = {}): Boolean =
+        runCatching {
+            file.inputStream().use { installStream(ctx, it, onLog) }
+        }.onFailure { Log.w(TAG, "导入 rootfs 失败", it); onLog("失败：${it.message}") }.getOrDefault(false)
+
+    private fun installStream(ctx: Context, raw: InputStream, onLog: (String) -> Unit): Boolean {
         val target = rootfs(ctx)
         val tmpTar = File(ctx.cacheDir, "rootfs.tmp.tar")
-        return runCatching {
+        try {
             target.deleteRecursively()
             target.mkdirs()
-            onLog("读取压缩包…")
-            ctx.contentResolver.openInputStream(uri)?.use { raw ->
-                val buffered = BufferedInputStream(raw, 1 shl 16)
-                buffered.mark(4)
-                val magic = ByteArray(4).also { buffered.read(it) }
-                buffered.reset()
-                val isXz = magic[0] == 0xFD.toByte() && magic[1] == '7'.code.toByte() &&
-                    magic[2] == 'z'.code.toByte() && magic[3] == 'X'.code.toByte()
-                val isGz = magic[0] == 0x1F.toByte() && magic[1] == 0x8B.toByte()
-                when {
-                    isXz -> {
-                        onLog("解压 xz…")
-                        xzToTar(buffered, tmpTar)
-                        onLog("展开 rootfs（约 1 GB，请耐心）…")
-                        onLog("完成：${TarExtractor.extract(tmpTar, target)}")
-                    }
-                    isGz -> {
-                        onLog("解压 gz…")
-                        gzToTar(buffered, tmpTar)
-                        onLog("展开 rootfs（约 1 GB，请耐心）…")
-                        onLog("完成：${TarExtractor.extract(tmpTar, target)}")
-                    }
-                    else -> error("不是 tar.xz / tar.gz（文件头不对）")
+            onLog("读取数据…")
+            val buffered = BufferedInputStream(raw, 1 shl 16)
+            buffered.mark(4)
+            val magic = ByteArray(4).also { buffered.read(it) }
+            buffered.reset()
+            val isXz = magic[0] == 0xFD.toByte() && magic[1] == '7'.code.toByte() &&
+                magic[2] == 'z'.code.toByte() && magic[3] == 'X'.code.toByte()
+            val isGz = magic[0] == 0x1F.toByte() && magic[1] == 0x8B.toByte()
+            when {
+                isXz -> {
+                    onLog("解压 xz…")
+                    xzToTar(buffered, tmpTar)
+                    onLog("展开 rootfs（约 1 GB，请耐心）…")
+                    onLog("完成：${TarExtractor.extract(tmpTar, target)}")
                 }
-            } ?: error("打不开这个文件")
-            isRootfsReady(ctx)
-        }.onFailure {
-            Log.w(TAG, "导入 rootfs 失败", it)
-            onLog("失败：${it.message}")
-        }.getOrDefault(false).also { runCatching { tmpTar.delete() } }
+                isGz -> {
+                    onLog("解压 gz…")
+                    gzToTar(buffered, tmpTar)
+                    onLog("展开 rootfs（约 1 GB，请耐心）…")
+                    onLog("完成：${TarExtractor.extract(tmpTar, target)}")
+                }
+                else -> error("不是 tar.xz / tar.gz（文件头不对）")
+            }
+        } finally {
+            runCatching { tmpTar.delete() }
+        }
+        return isRootfsReady(ctx)
     }
 
     private fun xzToTar(input: InputStream, out: File) {

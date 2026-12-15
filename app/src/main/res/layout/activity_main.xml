@@ -34,19 +34,19 @@
         android:orientation="horizontal">
 
         <Button
-            android:id="@+id/btnImport"
+            android:id="@+id/btnDownload"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="导入 rootfs" />
+            android:text="下载 rootfs" />
 
         <Button
-            android:id="@+id/btnStart"
+            android:id="@+id/btnImport"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:text="启动桌面" />
+            android:text="导入 rootfs" />
     </LinearLayout>
 
     <LinearLayout
@@ -56,21 +56,28 @@
         android:orientation="horizontal">
 
         <Button
-            android:id="@+id/btnStop"
+            android:id="@+id/btnStart"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="停止容器" />
+            android:text="启动桌面" />
 
         <Button
-            android:id="@+id/btnOpen"
+            android:id="@+id/btnStop"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:enabled="false"
-            android:text="打开桌面" />
+            android:text="停止容器" />
     </LinearLayout>
+
+    <Button
+        android:id="@+id/btnOpen"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:enabled="false"
+        android:text="打开桌面" />
 
     <ScrollView
         android:id="@+id/logScroll"
