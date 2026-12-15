@@ -50,8 +50,10 @@ log "debootstrap $SUITE/$ARCH → $ROOTFS"
 sudo rm -rf "$ROOTFS"
 sudo debootstrap --arch="$ARCH" --foreign --variant=minbase "$SUITE" "$ROOTFS" "$MIRROR"
 
-log "second stage（qemu 下会慢）"
-sudo cp /usr/bin/qemu-aarch64-static "$ROOTFS/usr/bin/"
+log "second stage"
+if [ "$(uname -m)" != "aarch64" ]; then
+  sudo cp /usr/bin/qemu-aarch64-static "$ROOTFS/usr/bin/"
+fi
 sudo chroot "$ROOTFS" /debootstrap/debootstrap --second-stage
 
 log "写入 DNS / hosts（之后在设备上直接用这个，不依赖宿主）"
