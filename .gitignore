@@ -1,0 +1,9 @@
+build/
+.gradle/
+.kotlin/
+local.properties
+*.iml
+.idea/
+dist/
+*.tar.gz
+*.xz
