@@ -78,7 +78,7 @@ apt-get install -y --no-install-recommends \
   tigervnc-standalone-server \
   novnc python3-websockify \
   fonts-wqy-zenhei fonts-dejavu-core \
-  desktop-file-utils shared-mime-info \
+  desktop-file-utils shared-mime-info gnupg \
   ca-certificates curl wget xz-utils
 apt-get clean
 '
@@ -99,12 +99,16 @@ rm -f /etc/machine-id
 '
 
 log "校验关键文件"
+# /usr/bin/code 是符号链接（→ /usr/share/code/bin/code），在 chroot 外解析绝对路径会失败，
+# 所以 -e 为假时还要看 -L（链接本身在不在）
+missing=0
 for f in usr/bin/code usr/bin/Xvnc usr/bin/xfce4-session usr/bin/websockify usr/share/novnc/vnc.html; do
-  if [ ! -e "$ROOTFS/$f" ]; then
+  if [ ! -e "$ROOTFS/$f" ] && [ ! -L "$ROOTFS/$f" ]; then
     echo "!! 缺少 $f" >&2
-    exit 1
+    missing=1
   fi
 done
+[ "$missing" = 0 ] || exit 1
 
 log "打包 → $OUT"
 sudo rm -f "$OUT"
