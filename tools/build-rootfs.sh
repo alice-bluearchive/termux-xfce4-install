@@ -60,7 +60,15 @@ log "写入 DNS / hosts（之后在设备上直接用这个，不依赖宿主）
 printf 'nameserver 223.5.5.5\nnameserver 114.114.114.114\n' | sudo tee "$ROOTFS/etc/resolv.conf" > /dev/null
 printf '127.0.0.1 localhost\n' | sudo tee "$ROOTFS/etc/hosts" > /dev/null
 
-log "apt 源 + 安装 XFCE4 / Xvnc / noVNC / 字体"
+log "apt 源：minbase 只带 main，XFCE4 / tigervnc / novnc 都在 universe，必须补上"
+sudo rm -f "$ROOTFS/etc/apt/sources.list.d/ubuntu.sources"
+sudo tee "$ROOTFS/etc/apt/sources.list" > /dev/null <<EOF
+deb $MIRROR $SUITE main universe
+deb $MIRROR $SUITE-updates main universe
+deb $MIRROR $SUITE-security main universe
+EOF
+
+log "安装 XFCE4 / Xvnc / noVNC / 字体"
 sudo chroot "$ROOTFS" /bin/bash -c '
 set -eux
 export DEBIAN_FRONTEND=noninteractive
@@ -68,7 +76,7 @@ apt-get update
 apt-get install -y --no-install-recommends \
   xfce4 xfce4-terminal dbus-x11 \
   tigervnc-standalone-server \
-  novnc websockify \
+  novnc python3-websockify \
   fonts-wqy-zenhei fonts-dejavu-core \
   desktop-file-utils shared-mime-info \
   ca-certificates curl wget xz-utils
