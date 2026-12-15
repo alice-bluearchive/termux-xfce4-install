@@ -27,7 +27,7 @@ jobs:
       - name: 构建 rootfs（qemu 下慢，可能 30–60 分钟）
         run: |
           set -o pipefail
-          sudo -E bash tools/build-rootfs.sh 2>&1 | tee rootfs.log
+          sudo bash tools/build-rootfs.sh 2>&1 | tee rootfs.log
 
       - name: 发布到 Release
         if: success()

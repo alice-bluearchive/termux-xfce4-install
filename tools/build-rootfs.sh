@@ -20,10 +20,33 @@ log() { echo "==> $*"; }
 
 log "安装构建工具"
 sudo apt-get update -qq
-sudo apt-get install -y -qq debootstrap qemu-user-static binfmt-support xz-utils ca-certificates curl
+sudo apt-get install -y -qq debootstrap xz-utils ca-certificates curl
 
-# 注册 binfmt（qemu-user-static 通常会自己注册，这里兜底）
+# qemu-aarch64-static：runner 的 apt 源里 qemu-user-static 有时没有候选包，
+# 直接取 multiarch/qemu-user-static 的静态二进制兜底
+if ! [ -x /usr/bin/qemu-aarch64-static ]; then
+  sudo apt-get install -y -qq qemu-user-static 2>/dev/null || true
+fi
+if ! [ -x /usr/bin/qemu-aarch64-static ]; then
+  log "从 multiarch 下载 qemu-aarch64-static"
+  sudo curl -fsSL -o /usr/bin/qemu-aarch64-static \
+    https://github.com/multiarch/qemu-user-static/releases/latest/download/qemu-aarch64-static
+  sudo chmod +x /usr/bin/qemu-aarch64-static
+fi
+ls -l /usr/bin/qemu-aarch64-static
+
+# 注册 binfmt：有 binfmt-support 用它，没有就直接写 /proc
 sudo update-binfmts --enable qemu-aarch64 2>/dev/null || true
+if [ ! -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ]; then
+  log "手动注册 binfmt_misc qemu-aarch64"
+  sudo python3 - <<'PY'
+open('/proc/sys/fs/binfmt_misc/register', 'w').write(
+    ':qemu-aarch64:M::\x7f\x45\x4c\x46\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\xb7\x00:'
+    '\xff\xff\xff\xff\xff\xff\xff\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff:'
+    '/usr/bin/qemu-aarch64-static:F\n')
+PY
+fi
+ls /proc/sys/fs/binfmt_misc/ | grep -i qemu || true
 
 log "debootstrap $SUITE/$ARCH → $ROOTFS"
 sudo rm -rf "$ROOTFS"
